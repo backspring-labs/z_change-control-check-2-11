@@ -1,6 +1,18 @@
 {
  "496830193": {
-  "digest": "43fbbb04879ec3e8643933f27e92be2b4f7d781f6fb1ede4ec8cd1d56458f43e",
+  "digest": "8ac96fad9e4ddf729918fda0c4a32a1d2aa0886f6e4bf10d57334ad6aa02dbe7",
   "tag": "v0.9.0"
+ },
+ "496937703": {
+  "digest": "990e332b6a1f77a73c727775e5cdd2630101d93ada44f2302429ecdf8c474a61",
+  "tag": "v0.8.0"
+ },
+ "496938769": {
+  "digest": "e7fdd37e6ddf8f56bcdff0bdef0634a187318be9d1f681464538306d122ab248",
+  "tag": "v0.7.0"
+ },
+ "497026997": {
+  "digest": "5356280d518c004afff1a8a6ea2d8dbd71dfbb24cac1b0ae49a06fa56f798d73",
+  "tag": "v0.25022216.0"
  }
 }
