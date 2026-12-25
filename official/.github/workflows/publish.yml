@@ -1,0 +1,51 @@
+# Publishes an official release, in two steps that the owner starts by hand. Its code is the
+# check's repository's, which only the owner can write to, like this one.
+#
+#   draft    makes the draft from the tagged commit. Then add the release's records to it.
+#   finish   checks what the draft holds, and publishes it. Nothing in it can change after that.
+#
+# And once, when this repository is new:
+#
+#   copy     copies the releases that the guarded repository published until then, up to the tag.
+name: publish
+run-name: ${{ inputs.step }} ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: Make the draft, or check it and publish. Once, copy the older ones
+        type: choice
+        options: [draft, finish, copy]
+        required: true
+      tag:
+        description: The release's tag, like v1.2.3
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.CHECK }}
+          ref: main
+          persist-credentials: false
+      - name: Do the step
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEP: ${{ inputs.step }}
+          TAG: ${{ inputs.tag }}
+          CHECK: ${{ vars.CHECK }}
+        run: >
+          python3 -m change_control.publish "$STEP" "$TAG"
+          --to "$GITHUB_REPOSITORY" --check "$CHECK"

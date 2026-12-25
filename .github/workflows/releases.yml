@@ -1,0 +1,32 @@
+# Compares the guarded repository's Releases page with the owner's list of it, `releases.json`. A
+# page that isn't on the list, that changed or that is gone opens an issue here, where nobody with
+# write access there can edit or close it.
+name: releases
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  # Once a day by itself, so that nothing in the guarded repository has to start it. GitHub stops
+  # this after 60 days with no activity here, which is why `publish` reads when it last ran.
+  schedule:
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: releases
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the page with the list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m change_control.releases --report "$GITHUB_REPOSITORY"

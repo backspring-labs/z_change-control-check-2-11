@@ -1,0 +1,62 @@
+# Judges one pull request of the guarded repository, or every open one, and posts the result there.
+#
+# Nothing here comes from the pull request but its number. The code and the policy are this
+# repository's own, from main, and only the owner can write to it.
+name: judge
+run-name: judge ${{ inputs.number && format('#{0}', inputs.number) || 'every open change' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The pull request's number. Leave it empty to judge every open one
+        type: string
+  # The policy or the check itself changed, so every open change is judged again.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time for each pull request. A later request replaces one that is still waiting, and
+# judges the same thing.
+concurrency:
+  group: judge-${{ inputs.number || 'all' }}
+
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the App's key. Its rule admits main alone, so a run started on any other branch or tag
+    # of this repository, with an older policy in it, gets no key.
+    environment:
+      name: judge
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.CHECK_CLIENT_ID }}
+          private-key: ${{ secrets.CHECK_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.GUARDED }}
+          permission-checks: write
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Judge it
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          GUARDED: ${{ github.repository_owner }}/${{ vars.GUARDED }}
+          NUMBER: ${{ inputs.number }}
+        run: python3 -m change_control judge "${NUMBER:---all}" --repository "$GUARDED"
+
+  # The guarded repository keeps a Releases page that anyone with write access there can write to.
+  # It is compared with the owner's list each time a change is judged, whatever the judgement.
+  releases:
+    uses: ./.github/workflows/releases.yml
+    permissions:
+      contents: read
+      issues: write

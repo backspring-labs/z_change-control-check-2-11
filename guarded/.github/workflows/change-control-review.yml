@@ -1,0 +1,16 @@
+# A review was given, changed or withdrawn. GitHub runs this on the pull request's merge commit, so
+# it holds nothing and does nothing: its end starts `change control` on main, which asks again.
+name: change control review
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  reviewed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "The end of this run starts the check."

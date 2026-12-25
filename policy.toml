@@ -1,0 +1,38 @@
+# The policy of the scratch repository.
+schema = 1
+protected = ["src/auth/**", "scripts/**", "site/content/releases/**"]
+
+[repository]
+name = "backspring-labs/z_change-control-code-2-11"
+id = 1510836185
+base = "main"
+
+[owner]
+id = 10136869
+
+[releases]
+checks = ["tests"]
+
+[[identity]]
+id = 373358152
+label = "the lane"
+role = "lane"
+
+[[identity]]
+id = 373358332
+label = "the implementing identity"
+role = "implementer"
+branch = "role/dev/"
+allowed = ["docs/**", "src/**", "requirements/*.lock"]
+reviewers = [373358482]
+
+[[identity]]
+id = 373358482
+label = "the reviewing identity"
+role = "reviewer"
+
+[refresh]
+branch = "deps/refresh-"
+author = 373358332
+pusher = 41898282
+allowed = ["requirements/*.lock"]

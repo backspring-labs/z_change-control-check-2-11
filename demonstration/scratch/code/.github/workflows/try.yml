@@ -1,0 +1,53 @@
+# What a workflow's own token can do here, tried for real. `as-there` holds what the workflows of
+# the real repository hold together, and `most` holds the most a workflow's file can ask for. The
+# answers are read from its log.
+name: try
+run-name: try ${{ inputs.mark }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mark:
+        description: Tells this run from the others
+        type: string
+        required: true
+      acts:
+        description: What to ask GitHub, as a list of [method, path, body]
+        type: string
+        required: true
+      most:
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  as-there:
+    if: ${{ !inputs.most }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps: &try
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/try.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTS: ${{ inputs.acts }}
+
+  most:
+    if: ${{ inputs.most }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: write
+      contents: write
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps: *try

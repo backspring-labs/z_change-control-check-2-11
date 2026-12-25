@@ -1,0 +1,35 @@
+# Asks for a routine change to be merged. The guarded repository needs this file only once the owner
+# has given the grant for such changes.
+#
+# The label `merge` starts a program in the check's repository, and hands it the pull request's
+# number. That program decides, so the label gives whoever puts it on nothing.
+name: change control merge
+
+on:
+  pull_request_target:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  ask:
+    if: github.event.label.name == 'merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.CHANGE_CONTROL_CLIENT_ID }}
+          private-key: ${{ secrets.CHANGE_CONTROL_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.CHANGE_CONTROL_REPOSITORY }}
+          permission-actions: write
+      - name: Ask for the merge
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CHECK: ${{ github.repository_owner }}/${{ vars.CHANGE_CONTROL_REPOSITORY }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: >
+          gh api -X POST "repos/$CHECK/actions/workflows/merge.yml/dispatches"
+          -f ref=main -f "inputs[number]=$NUMBER"

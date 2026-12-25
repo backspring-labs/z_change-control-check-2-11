@@ -1,0 +1,28 @@
+# The weekly dependency refresh, as far as change control sees it: a branch that a workflow pushes.
+name: refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          printf '# Re-resolved for %s.\nthing==1.1\n' "$BRANCH" > requirements/app.lock
+          git commit -am "deps: refresh"
+          git push origin "$BRANCH"

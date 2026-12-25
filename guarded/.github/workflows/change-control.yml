@@ -1,0 +1,64 @@
+# Starts the `change control` check, which runs in a repository only the owner can write to and
+# posts its result here. This says "pull request N changed", and nothing else.
+#
+# GitHub runs this file from main, whatever the pull request changes. The App whose key it holds
+# can start that one repository's workflows and do nothing else.
+name: change control
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize, labeled]
+  # A review's own workflow runs on the pull request's merge commit and holds nothing. Its end
+  # starts this one, on main.
+  workflow_run:
+    workflows: [change control review]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The pull request's number
+        type: string
+        required: true
+
+permissions:
+  pull-requests: read
+
+jobs:
+  start:
+    # A label asks for a fresh result. Starting a workflow by hand needs a permission that no
+    # lane's or operator's identity has.
+    if: github.event.action != 'labeled' || github.event.label.name == 'judge again'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find the pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.number }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$NUMBER" ]; then
+            echo "$NUMBER"
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+              --jq '.[] | select(.head.sha == env.HEAD) | .number'
+          fi | tee numbers.txt
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.CHANGE_CONTROL_CLIENT_ID }}
+          private-key: ${{ secrets.CHANGE_CONTROL_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.CHANGE_CONTROL_REPOSITORY }}
+          permission-actions: write
+      - name: Start the check on each
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CHECK: ${{ github.repository_owner }}/${{ vars.CHANGE_CONTROL_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r number; do
+            gh api -X POST "repos/$CHECK/actions/workflows/judge.yml/dispatches" \
+              -f ref=main -f "inputs[number]=$number"
+          done < numbers.txt

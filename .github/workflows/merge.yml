@@ -1,0 +1,50 @@
+# Merges one routine change of the guarded repository, when the `[grant]` in policy.toml covers it.
+# There is no grant until the owner writes one. Without it this refuses every change.
+#
+# Whoever asks decides nothing: the program reads the change, its reviews and its checks from GitHub,
+# and the policy from this repository's main, which only the owner can write to.
+name: merge
+run-name: merge ${{ format('#{0}', inputs.number) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The pull request's number
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-${{ inputs.number }}
+
+jobs:
+  merge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the key of the one identity that may merge without a person. Its rule admits main alone.
+    environment:
+      name: merge
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.MERGE_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.GUARDED }}
+          permission-checks: read
+          permission-contents: write
+          permission-pull-requests: read
+      - name: Merge it, if it may be
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          HERE_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.number }}
+        run: python3 -m change_control.merge "$NUMBER" --here "$GITHUB_REPOSITORY"
