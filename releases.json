@@ -2,5 +2,9 @@
  "496830193": {
   "digest": "43fbbb04879ec3e8643933f27e92be2b4f7d781f6fb1ede4ec8cd1d56458f43e",
   "tag": "v0.9.0"
+ },
+ "497524199": {
+  "digest": "bf7cea48825d0d3729b63cf7027f2807f9062b413cc90ed3050d1b26bb1ca00c",
+  "tag": "v0.25065209.0"
  }
 }
