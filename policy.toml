@@ -1,5 +1,5 @@
 # The policy of the scratch repository.
-schema = one
+schema = 1
 protected = ["src/auth/**", "scripts/**", "site/content/releases/**"]
 
 [repository]
