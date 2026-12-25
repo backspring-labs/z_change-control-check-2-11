@@ -56,6 +56,9 @@ The owner does this once. `demonstration/place.py` does the same to scratch repo
 5. **The guarded repository:** `change-control.yml` and `change-control-review.yml` of `guarded/` on its
    main, the variables `CHANGE_CONTROL_REPOSITORY` (this one's name with no owner) and
    `CHANGE_CONTROL_CLIENT_ID`, and the secret `CHANGE_CONTROL_KEY`, both of the trigger App.
+   Then, under Actions, a policy that lets `change-control.yml` start on `pull_request_target`,
+   `workflow_run` and `workflow_dispatch`. GitHub blocks the first in a public repository by default,
+   and then no pull request starts the check: nothing merges, and nothing says why.
 6. **When its results have been read for a while,** main's protection there: `change control`
    required from the check's App, administrators held to the rules, and merges restricted to the
    accounts that may. Then a ruleset for tags: nobody but the owner creates, moves or deletes one.

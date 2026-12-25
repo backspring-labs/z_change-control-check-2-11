@@ -327,7 +327,14 @@ class World:
         return Act("merge a pull request", "PUT", path, body)
 
     def merge(self, who: Who, change: Change) -> Answer:
-        return self.does(who, self.merging(change))
+        """GitHub refuses a merge that meets another case's, and says to try it again. That is neither
+        a yes nor a no to who asks."""
+        for _ in range(5):
+            answer = self.does(who, self.merging(change))
+            if "Base branch was modified" not in answer.said:
+                return answer
+            time.sleep(5)
+        raise Failed(f"#{change.number} met other merges five times: {answer.said}")
 
     # What GitHub shows
 

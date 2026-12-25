@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from demonstration import place
+
 ROOT = Path(__file__).parent.parent
 OURS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 GUARDED = sorted((ROOT / "guarded/.github/workflows").glob("*.yml"))
@@ -78,3 +80,19 @@ def test_the_one_check_on_a_review_is_the_one_that_is_listened_for():
         r"^name: (.*)$", (GUARDED[0].parent / "change-control-review.yml").read_text(), re.M
     )
     assert f"workflows: [{name[1]}]" in (GUARDED[0].parent / "change-control.yml").read_text()
+
+
+def test_the_guarded_repositorys_policy_lets_each_of_its_triggers_start():
+    """GitHub blocks `pull_request_target` in a public repository unless a policy allows it. A policy
+    that names that event alone would stop the same workflow's other two."""
+    policy = place.starts()
+    assert policy["conditions"]["workflow_path"]["include"] == [
+        ".github/workflows/change-control-merge.yml",
+        ".github/workflows/change-control.yml",
+    ]
+    (rule,) = policy["rules"]
+    assert rule["parameters"]["allowed_events"] == [
+        "pull_request_target",
+        "workflow_dispatch",
+        "workflow_run",
+    ]

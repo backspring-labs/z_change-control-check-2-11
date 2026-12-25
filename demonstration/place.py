@@ -8,6 +8,7 @@ Everything here is done by the owner's account, and doing it again changes only 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -193,6 +194,46 @@ def tags(who: Who, name: str, rules: list[str], passes: list[dict[str, Any]]) ->
         who.must("POST", f"/repos/{name}/rulesets", body)
 
 
+def starts() -> dict[str, Any]:
+    """The guarded repository's Actions policy, read off its workflows. In a public repository GitHub
+    blocks `pull_request_target` unless a policy allows it (from December 2026), and then no pull
+    request starts the check. A policy names every event of the workflows that it covers."""
+    texts = {path: text for path, (_, text) in files(ROOT / "guarded").items()}
+    ours = {
+        path: text
+        for path, text in texts.items()
+        if re.search(r"^  pull_request_target:", text, re.M)
+    }
+    events = {
+        event
+        for text in ours.values()
+        for event in re.findall(
+            r"^  (\w+):$", text.partition("\non:\n")[2].partition("\n\n")[0], re.M
+        )
+    }
+    return {
+        "name": "change control may start",
+        "target": "actions",
+        "enforcement": "active",
+        "conditions": {"workflow_path": {"include": sorted(ours), "exclude": []}},
+        "rules": [
+            {
+                "type": "restrict_action_events",
+                "parameters": {"allowed_events": sorted(events)},
+            }
+        ],
+    }
+
+
+def may_start(who: Who, name: str) -> None:
+    body, where = starts(), f"/repos/{name}/actions/policies"
+    there = [p["id"] for p in who.must("GET", where)["policies"] if p["name"] == body["name"]]
+    if there:
+        who.must("PUT", f"{where}/{there[0]}", body)
+    else:
+        who.must("POST", where, body)
+
+
 def main_protection(who: Who, check_app: int, *apps: str) -> dict[str, Any]:
     """The design's §2.5: the owner and these Apps may update main, and nobody else."""
     body = {
@@ -267,6 +308,7 @@ def build() -> None:
     say("the check's repository is ready")
 
     # The guarded repository's trigger, then its protection.
+    may_start(boss, CODE)
     variable(boss, CODE, "CHANGE_CONTROL_REPOSITORY", CHECK.partition("/")[2])
     variable(boss, CODE, "CHANGE_CONTROL_CLIENT_ID", known("trigger")["client_id"])
     secret(CODE, "CHANGE_CONTROL_KEY", "trigger")
