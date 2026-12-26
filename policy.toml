@@ -36,6 +36,3 @@ branch = "deps/refresh-"
 author = 373358332
 pusher = 41898282
 allowed = ["requirements/*.lock"]
-
-[grant]
-routine = ["docs/**", "src/**"]
