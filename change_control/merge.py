@@ -5,7 +5,8 @@
 The grant is the `[grant]` of `policy.toml` on this repository's main. With none, nothing merges.
 A change is merged when it passes the check's own rules at this moment, the grant covers all of its
 paths, and every check that main requires has passed on its head commit. GitHub gets that commit's
-id with the merge, so it refuses a branch that has moved.
+id with the merge, so it refuses a branch that has moved. A required check that is running, or that
+started again as this merged, is waited for, up to two minutes. Everything is read anew after a wait.
 
 ``GITHUB_TOKEN`` is this program's own identity's, in the guarded repository. ``HERE_TOKEN`` reads
 this one. Exit: 0 merged; 1 not merged, saying why; 2 usage.
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -24,10 +26,19 @@ from change_control import NAME, facts, github, policy, rules
 #: How a required check may end. GitHub's own protection takes these too: a change to documents
 #: alone skips some.
 PASSED = frozenset({"success", "neutral", "skipped"})
+RUNNING = "still running"
+#: How often a check that is running is waited for, and how long each time, in seconds.
+TRIES, WAIT = 12, 10
+#: What GitHub's refusal says when it is a required check that has no result.
+_A_CHECK = "equired status check"
 
 
 class Refused(RuntimeError):
     """The change isn't one that this may merge."""
+
+
+class Unsettled(Refused):
+    """Nothing is against it but a check that hasn't ended."""
 
 
 def newest(here: github.GitHub, name: str) -> str:
@@ -48,7 +59,7 @@ def required(hub: github.GitHub, rule: policy.Policy, head: str) -> dict[str, st
     ended = {}
     for check in wanted:
         run = last.get((check["context"], check["app_id"]))
-        how = "missing" if run is None else run["conclusion"] or "still running"
+        how = "missing" if run is None else run["conclusion"] or RUNNING
         ended[check["context"]] = how
     return ended
 
@@ -89,8 +100,19 @@ def record(
 
 
 def merge(hub: github.GitHub, here: github.GitHub, name: str, number: int) -> str:
-    """Merge it, and give the record. What the owner can take back is read last: the reviews, and
-    then whether the policy is still main's."""
+    """Merge it, and give the record. An approval, or the request for this merge, can start a check
+    again, and GitHub merges nothing until it has ended."""
+    for _ in range(TRIES - 1):
+        try:
+            return judged_and_merged(hub, here, name, number)
+        except Unsettled:
+            time.sleep(WAIT)
+    return judged_and_merged(hub, here, name, number)
+
+
+def judged_and_merged(hub: github.GitHub, here: github.GitHub, name: str, number: int) -> str:
+    """One try. What the owner can take back is read last: the reviews, and then whether the policy is
+    still main's."""
     at = newest(here, name)
     rule = policy.parse(here.raw(f"/repos/{name}/contents/policy.toml?ref={at}").decode())
     if not rule.routine:
@@ -103,7 +125,8 @@ def merge(hub: github.GitHub, here: github.GitHub, name: str, number: int) -> st
     if seen is None or seen.head != found["head"]["sha"]:
         raise Refused("it changed while it was read")
     if why := against(rules.judge(rule, seen), ended):
-        raise Refused("; ".join(why))
+        running = all(reason.endswith(f"` is {RUNNING}") for reason in why)
+        raise (Unsettled if running else Refused)("; ".join(why))
     if newest(here, name) != at:
         raise Refused("the policy changed while this ran")
     text, place = record(rule, seen, ended, name, at), f"/repos/{rule.repository}/pulls/{number}"
@@ -113,7 +136,9 @@ def merge(hub: github.GitHub, here: github.GitHub, name: str, number: int) -> st
     except github.Unreadable as error:
         # GitHub can merge it and then fail to say so.
         if not hub.get(place).get("merged"):
-            raise Refused(f"GitHub refused it: {github.words(error)}") from None
+            said = github.words(error)
+            kind = Unsettled if _A_CHECK in said else Refused
+            raise kind(f"GitHub refused it: {said}") from None
     return text
 
 

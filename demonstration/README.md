@@ -14,8 +14,9 @@ Use a machine where `gh` and `git` are signed in as the owner.
 2. `python3 -m demonstration page --at ADDRESS:PORT` serves a page with one button for each test App.
    **The owner** presses it, then installs the App on the repositories it names. GitHub lets nobody
    else make an App. Then `place` again: it adds the keys and the settings.
-3. `python3 -m demonstration run --in FOLDER` runs the cases. That takes one to three hours, most of
-   it waiting for a comparison that GitHub starts by itself. Name a case to run only that one.
+3. `python3 -m demonstration run --in FOLDER` runs the cases. The cases on the
+   releases wait for a comparison that GitHub starts by itself, which can take most of a day. The
+   others take under an hour. Name a case to run only that one.
 4. **The owner** takes the guarded repository off the vendor's test App, and
    `python3 -m demonstration run --in FOLDER left_out` runs the last case.
 5. **Somebody who didn't build the program that merges routine changes** runs

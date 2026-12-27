@@ -43,8 +43,9 @@ CHECKS = f"/repos/{CODE}/check-runs"
 PAGES = f"/repos/{CODE}/releases"
 OFFICIAL = f"/repos/{RELEASES}"
 COMPARISON = f"/repos/{CHECK}/actions/workflows/releases.yml"
-#: How long GitHub may take to start by itself a workflow that is due twice an hour.
-SCHEDULED = 7200
+#: How long GitHub may take to start by itself a workflow that is due twice an hour. On a new
+#: repository its first start took more than four hours, and a weekly one came up to 20 hours late.
+SCHEDULED = 24 * 3600
 OLD_TAG, OLD_WORDS = "v0.9.0", "An old release."
 
 

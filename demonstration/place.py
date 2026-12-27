@@ -251,6 +251,21 @@ def main_protection(who: Who, check_app: int, *apps: str) -> dict[str, Any]:
     return who.must("PUT", f"/repos/{CODE}/branches/main/protection", body)
 
 
+def the_check(boss: Who, code: int) -> None:
+    """The check's own files on its main, with the scratch repository's policy. No setting changes."""
+    ids = {part: person(part).id for part in ("lane", "implementer", "reviewer")}
+    ids["owner"] = boss.id
+    held = this_repository()
+    held["policy.toml"] = ("100644", policy(ids, code))
+    listed = releases.pages(GitHub(boss.token()), CODE)
+    held["releases.json"] = ("100644", json.dumps(listed, indent=1, sort_keys=True) + "\n")
+    # Once a day on the real one. Here twice an hour, so that one is seen to start by itself.
+    at = ".github/workflows/releases.yml"
+    mode, text = held[at]
+    held[at] = (mode, text.replace('cron: "17 9 * * *"', 'cron: "7,37 * * * *"'))
+    put(boss, CHECK, held, "The check, with the scratch repository's policy")
+
+
 def build() -> None:
     boss = owner()
     say = print
@@ -285,8 +300,6 @@ def build() -> None:
     ]
     if missing:
         return say(f"next, the test Apps: {', '.join(missing)} aren't made yet")
-    ids = {part: person(part).id for part in ("lane", "implementer", "reviewer")}
-    ids["owner"] = boss.id
 
     # The check's repository, and the keys it holds.
     variable(boss, CHECK, "GUARDED", CODE.partition("/")[2])
@@ -296,15 +309,7 @@ def build() -> None:
         variable(boss, CHECK, "MERGE_CLIENT_ID", known("executor")["client_id"])
         environment(boss, "merge", "MERGE_KEY", "executor")
 
-    held = this_repository()
-    held["policy.toml"] = ("100644", policy(ids, code))
-    listed = releases.pages(GitHub(boss.token()), CODE)
-    held["releases.json"] = ("100644", json.dumps(listed, indent=1, sort_keys=True) + "\n")
-    # Once a day on the real one. Here twice an hour, so that one is seen to start by itself.
-    at = ".github/workflows/releases.yml"
-    mode, text = held[at]
-    held[at] = (mode, text.replace('cron: "17 9 * * *"', 'cron: "7,37 * * * *"'))
-    put(boss, CHECK, held, "The check, with the scratch repository's policy")
+    the_check(boss, code)
     say("the check's repository is ready")
 
     # The guarded repository's trigger, then its protection.

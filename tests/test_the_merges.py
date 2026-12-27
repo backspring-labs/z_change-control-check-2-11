@@ -66,6 +66,14 @@ class Main:
 def main(hub, monkeypatch, capsys):
     monkeypatch.setenv("HERE_TOKEN", "this-repository's")
     main = Main(hub)
+    main.waits = []
+    main.meanwhile = lambda: None
+
+    def sleep(seconds):
+        main.waits.append(seconds)
+        main.meanwhile()
+
+    monkeypatch.setattr(merge.time, "sleep", sleep)
 
     def ask():
         """Ask for the merge. Gives what was said of a refusal, or nothing when it merged."""
@@ -303,6 +311,70 @@ def test_a_merge_that_github_failed_to_confirm_is_still_said_to_be_one(hub, main
     real = made.pull
     made.pull = lambda: {**real(), "merged": bool(main.merged)}
     assert main.ask() == ""
+
+
+STARTED_AGAIN = 405, {"message": 'Required status check "change control" is in progress.'}, {}
+
+
+@pytest.mark.parametrize("seen", ["by GitHub", "by the program"])
+def test_a_check_that_started_again_is_waited_for(hub, main, seen):
+    """Bug caught: an approved change with green checks left unmerged for good, because its approval
+    had just started the check again (the demonstration of 2026-12-26)."""
+    hub.add(change())
+    if seen == "by GitHub":
+        main.refuses = STARTED_AGAIN
+    else:
+        main.ended.append((NAME, CHECK_APP, None))
+
+    def ends():
+        if len(main.waits) == 2:
+            main.refuses = None
+            main.ended.append((NAME, CHECK_APP, "success"))
+
+    main.meanwhile = ends
+
+    assert main.ask() == ""
+    assert (len(main.waits), main.merged[7]["sha"]) == (2, HEAD)
+
+
+@pytest.mark.parametrize("what", ["approval", "check", "grant"])
+def test_what_was_taken_back_in_the_wait_is_not_merged(hub, main, what):
+    """Bug caught: the merge tried again on what was read before the wait."""
+    made = hub.add(change())
+    main.refuses = STARTED_AGAIN
+
+    def taken_back():
+        main.refuses = None
+        if what == "approval":
+            made.reviews.append((REVIEWER, "CHANGES_REQUESTED", HEAD))
+        elif what == "check":
+            main.ended.append((NAME, CHECK_APP, "failure"))
+        else:
+            main.policy = POLICY
+
+    main.meanwhile = taken_back
+
+    said = {"approval": "changes requested", "check": "is failure", "grant": "no grant"}[what]
+    assert said in main.ask()
+    assert (len(main.waits), main.merged) == (1, {})
+
+
+def test_a_check_that_never_ends_is_refused_after_two_minutes(hub, main):
+    hub.add(change())
+    main.refuses = STARTED_AGAIN
+    assert "is in progress" in main.ask()
+    assert sum(main.waits) == 110
+
+
+@pytest.mark.parametrize("against", ["an approval too", "GitHub's own word"])
+def test_nothing_else_is_waited_for(hub, main, against):
+    hub.add(change(reviews=[]) if against == "an approval too" else change())
+    if against == "an approval too":
+        main.ended.append((NAME, CHECK_APP, None))
+    else:
+        main.refuses = 405, {"message": "Pull Request is not mergeable"}, {}
+    assert "isn't merged" in main.ask()
+    assert main.waits == []
 
 
 def test_it_can_be_asked_for_nothing_else():
